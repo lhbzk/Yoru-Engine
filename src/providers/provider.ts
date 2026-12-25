@@ -1,33 +1,39 @@
 
-import type {
-  SearchResultItem,
-  AnimeDetails,
-  EpisodesListResponse,
-  EpisodeDetailResponse,
-  StreamResponse
-} from '../types';
+import type { AnimeProvider } from '../provider';
 
-export interface AnimeProvider {
-  readonly id: string;
+import { searchAnimeFire } from './search';
+import { fetchAnimeFireDetails } from './anime';
+import {
+  fetchAnimeFireEpisodes,
+  fetchAnimeFireEpisodeDetail
+} from './episodes';
+import { fetchAuthorizedStream } from './stream';
 
-  searchAnime(
-    query: string,
-    page: number
-  ): Promise<SearchResultItem[]>;
+export function createAnimeFireProvider(
+  baseUrl: string,
+  allowedHosts = ''
+): AnimeProvider {
+  return {
+    id: 'animefire',
 
-  getAnimeDetails(
-    id: string
-  ): Promise<AnimeDetails>;
+    searchAnime(query, page) {
+      return searchAnimeFire(baseUrl, query, page);
+    },
 
-  getEpisodes(
-    id: string
-  ): Promise<EpisodesListResponse>;
+    getAnimeDetails(id) {
+      return fetchAnimeFireDetails(baseUrl, id);
+    },
 
-  getEpisodeDetail(
-    id: string
-  ): Promise<EpisodeDetailResponse>;
+    getEpisodes(id) {
+      return fetchAnimeFireEpisodes(baseUrl, id);
+    },
 
-  getStream(
-    episodeId: string
-  ): Promise<StreamResponse>;
+    getEpisodeDetail(id) {
+      return fetchAnimeFireEpisodeDetail(baseUrl, id);
+    },
+
+    getStream(episodeId) {
+      return fetchAuthorizedStream(baseUrl, episodeId, allowedHosts);
+    }
+  };
 }
