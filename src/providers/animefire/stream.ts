@@ -1,3 +1,4 @@
+
 import * as cheerio from 'cheerio';
 import { StreamResponse, VideoSource } from '../../types';
 import { ScraperError } from '../../utils/errors';
@@ -10,55 +11,100 @@ const DEFAULT_HEADERS = {
   Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8'
 };
 
-export async function fetchAuthorizedStream(baseUrl: string, episodeId: string): Promise<StreamResponse> {
+export async function fetchAuthorizedStream(
+  baseUrl: string,
+  episodeId: string,
+  allowedHosts = ''
+): Promise<StreamResponse> {
   const cleanEpId = decodeURIComponent(episodeId).replace(/^\/+|\/+$/g, '');
   const pageUrl = buildSafeSourceUrl(baseUrl, `/animes/${cleanEpId}`);
 
   let pageRes: Response;
+
   try {
     pageRes = await fetch(pageUrl, {
       headers: { ...DEFAULT_HEADERS, Referer: baseUrl },
       redirect: 'follow'
     });
   } catch {
-    throw new ScraperError('SOURCE_UNAVAILABLE', 'Não foi possível acessar a página do episódio.', 502);
+    throw new ScraperError(
+      'SOURCE_UNAVAILABLE',
+      'Não foi possível acessar a página do episódio.',
+      502
+    );
   }
 
   if (pageRes.status === 404) {
-    throw new ScraperError('EPISODE_NOT_FOUND', `Episódio '${cleanEpId}' não existe.`, 404);
+    throw new ScraperError(
+      'EPISODE_NOT_FOUND',
+      `Episódio '${cleanEpId}' não existe.`,
+      404
+    );
   }
 
   if (!pageRes.ok) {
-    throw new ScraperError('SOURCE_UNAVAILABLE', `Fonte retornou HTTP ${pageRes.status}.`, 502);
+    throw new ScraperError(
+      'SOURCE_UNAVAILABLE',
+      `Fonte retornou HTTP ${pageRes.status}.`,
+      502
+    );
   }
 
   const html = await pageRes.text();
   const $ = cheerio.load(html);
+
   const pageTitle = $('h1').first().text();
-  const langs = parseLanguagesFromText(pageTitle);
-  const primaryLang = langs.find((l) => l.verified)?.code;
+  const langs = parseLanguagesFromText(pageTitle, 'animefire');
+  const primaryLang = langs.find((language) => language.verified)?.code;
 
   const videoApiAttr = $('video#my-video').attr('data-video-src');
-  if (videoApiAttr) {
-    const videoApiUrl = videoApiAttr.startsWith('http')
-      ? videoApiAttr
-      : buildSafeSourceUrl(baseUrl, videoApiAttr);
 
-    if (!isAllowedStreamUrl(videoApiUrl, baseUrl)) {
-      throw new ScraperError('STREAM_UNAVAILABLE', 'Endpoint de mídia fora dos domínios permitidos.', 403);
+  if (videoApiAttr) {
+    let videoApiUrl: string;
+
+    try {
+      videoApiUrl = new URL(videoApiAttr, pageUrl).toString();
+    } catch {
+      throw new ScraperError(
+        'STREAM_UNAVAILABLE',
+        'Endpoint de mídia inválido.',
+        403
+      );
+    }
+
+    if (!isAllowedStreamUrl(videoApiUrl, baseUrl, allowedHosts)) {
+      throw new ScraperError(
+        'STREAM_UNAVAILABLE',
+        'Endpoint de mídia fora dos domínios permitidos.',
+        403
+      );
     }
 
     const apiRes = await fetch(videoApiUrl, {
-      headers: { ...DEFAULT_HEADERS, Referer: pageUrl }
+      headers: { ...DEFAULT_HEADERS, Referer: pageUrl },
+      redirect: 'error'
     });
 
     if (!apiRes.ok) {
-      throw new ScraperError('STREAM_UNAVAILABLE', 'Fonte de reprodução indisponível no momento.', 502);
+      throw new ScraperError(
+        'STREAM_UNAVAILABLE',
+        'Fonte de reprodução indisponível no momento.',
+        502
+      );
     }
 
-    const json = (await apiRes.json()) as { data?: Array<{ src?: string; label?: string }> };
+    const json = (await apiRes.json()) as {
+      data?: Array<{ src?: string; label?: string }>;
+    };
+
     const sources: VideoSource[] = (json.data || [])
-      .filter((item): item is { src: string; label?: string } => Boolean(item.src && isAllowedStreamUrl(item.src, baseUrl)))
+      .filter(
+        (item): item is { src: string; label?: string } =>
+          Boolean(
+            item.src &&
+            isAllowedStreamUrl(item.src, baseUrl, allowedHosts)
+          )
+      )
       .map((item) => ({
         url: item.src,
         quality: item.label || 'auto',
@@ -68,26 +114,49 @@ export async function fetchAuthorizedStream(baseUrl: string, episodeId: string):
       }));
 
     if (sources.length === 0) {
-      throw new ScraperError('STREAM_UNAVAILABLE', 'Nenhuma fonte de vídeo autorizada encontrada.', 404);
+      throw new ScraperError(
+        'STREAM_UNAVAILABLE',
+        'Nenhuma fonte de vídeo autorizada encontrada.',
+        404
+      );
     }
 
     return { type: 'direct', sources };
   }
 
   const iframeSrc = $('iframe').first().attr('src');
-  if (iframeSrc && isAllowedStreamUrl(iframeSrc, baseUrl)) {
-    return {
-      type: 'embed',
-      sources: [
-        {
-          url: iframeSrc,
-          quality: 'auto',
-          type: 'embed',
-          ...(primaryLang ? { language: primaryLang } : {})
-        }
-      ]
-    };
+
+  if (iframeSrc) {
+    let iframeUrl: string;
+
+    try {
+      iframeUrl = new URL(iframeSrc, pageUrl).toString();
+    } catch {
+      throw new ScraperError(
+        'STREAM_UNAVAILABLE',
+        'Endereço do player inválido.',
+        403
+      );
+    }
+
+    if (isAllowedStreamUrl(iframeUrl, baseUrl, allowedHosts)) {
+      return {
+        type: 'embed',
+        sources: [
+          {
+            url: iframeUrl,
+            quality: 'auto',
+            type: 'embed',
+            ...(primaryLang ? { language: primaryLang } : {})
+          }
+        ]
+      };
+    }
   }
 
-  throw new ScraperError('STREAM_UNAVAILABLE', 'O episódio não possui fonte de reprodução autorizada disponível.', 404);
+  throw new ScraperError(
+    'STREAM_UNAVAILABLE',
+    'O episódio não possui fonte de reprodução autorizada disponível.',
+    404
+  );
 }
