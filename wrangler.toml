@@ -1,0 +1,13 @@
+name = "yoru-scraper"
+main = "src/index.ts"
+compatibility_date = "2024-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+SOURCE_BASE_URL = "https://animefire.one"
+ALLOWED_ORIGINS = "*"
+CACHE_TTL_SEARCH = "1800"
+CACHE_TTL_ANIME = "3600"
+CACHE_TTL_EPISODES = "7200"
+CACHE_TTL_EPISODE_DETAIL = "3600"
+CACHE_TTL_LANGUAGE = "1800"
