@@ -1,8 +1,9 @@
+
 import { Hono } from 'hono';
 import { Env } from '../types';
 import { parseOrThrow, searchQuerySchema } from '../utils/validation';
-import { sendSuccess } from '../utils/errors';
-import { searchAnimeFire } from '../providers/animefire';
+import { sendSuccess, sendError } from '../utils/errors';
+import { createProviderRegistry } from '../providers/registry';
 import { withEdgeCache } from '../services/cache';
 import { getLanguagePriority } from '../services/language';
 
@@ -17,6 +18,12 @@ searchRoute.get('/', async (c) => {
     sub: c.req.query('sub')
   });
 
+  const provider = createProviderRegistry(c.env).get('animefire');
+
+  if (!provider) {
+    return sendError(c, 'SOURCE_UNAVAILABLE', 'Nenhum provedor de busca está disponível.', 503);
+  }
+
   const bypassCache = c.req.query('refresh') === 'true';
   const ttl = Number(c.env.CACHE_TTL_SEARCH || 1800);
 
@@ -24,7 +31,7 @@ searchRoute.get('/', async (c) => {
     c.req.url,
     ttl,
     bypassCache,
-    () => searchAnimeFire(c.env.SOURCE_BASE_URL, params.q, params.page)
+    () => provider.searchAnime(params.q, params.page)
   );
 
   let filtered = rawResults;
@@ -48,6 +55,7 @@ searchRoute.get('/', async (c) => {
   );
 
   c.header('X-Cache', cacheStatus);
+
   return sendSuccess(c, {
     query: params.q,
     page: params.page,
