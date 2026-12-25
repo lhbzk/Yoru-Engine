@@ -18,9 +18,11 @@ export function parseSearchHtml(html: string, baseUrl: string): SearchResultItem
   const results: SearchResultItem[] = [];
 
   const cards = $('article.cardUltimosEps, div.divCardUltimosEps, div.card');
+
   cards.each((_, el) => {
     const anchor = $(el).find('a').first();
     const href = anchor.attr('href');
+
     const rawTitle =
       $(el).find('h3.animeTitle').text() ||
       $(el).find('.card-title').text() ||
@@ -28,17 +30,23 @@ export function parseSearchHtml(html: string, baseUrl: string): SearchResultItem
       '';
 
     const title = normalizeWhitespace(rawTitle);
+
     if (!href || !title) return;
 
-    const fullUrl = href.startsWith('http') ? href : buildSafeSourceUrl(baseUrl, href);
+    const fullUrl = href.startsWith('http')
+      ? href
+      : buildSafeSourceUrl(baseUrl, href);
+
     const segments = new URL(fullUrl).pathname.split('/').filter(Boolean);
     const id = segments[segments.length - 1];
+
     if (!id || seenIds.has(id)) return;
 
     seenIds.add(id);
 
     const imgEl = $(el).find('img').first();
     const rawImg = imgEl.attr('data-src') || imgEl.attr('src') || null;
+
     const image = rawImg
       ? rawImg.startsWith('http')
         ? rawImg
@@ -46,7 +54,11 @@ export function parseSearchHtml(html: string, baseUrl: string): SearchResultItem
       : null;
 
     const badgeText = $(el).text();
-    const languages = parseLanguagesFromText(`${title} ${badgeText}`);
+
+    const languages = parseLanguagesFromText(
+      `${title} ${badgeText}`,
+      'animefire'
+    );
 
     results.push({
       id,
@@ -67,21 +79,35 @@ export async function searchAnimeFire(
   page: number
 ): Promise<SearchResultItem[]> {
   const slug = normalizeSearchSlug(query);
+
   if (!slug) {
-    throw new ScraperError('INVALID_PARAMETER', 'Termo de busca inválido após normalização.', 400);
+    throw new ScraperError(
+      'INVALID_PARAMETER',
+      'Termo de busca inválido após normalização.',
+      400
+    );
   }
 
-  const path = page > 1 ? `/pesquisar/${encodeURIComponent(slug)}/${page}` : `/pesquisar/${encodeURIComponent(slug)}`;
+  const path =
+    page > 1
+      ? `/pesquisar/${encodeURIComponent(slug)}/${page}`
+      : `/pesquisar/${encodeURIComponent(slug)}`;
+
   const targetUrl = buildSafeSourceUrl(baseUrl, path);
 
   let response: Response;
+
   try {
     response = await fetch(targetUrl, {
       headers: { ...DEFAULT_HEADERS, Referer: baseUrl },
       redirect: 'follow'
     });
   } catch {
-    throw new ScraperError('SOURCE_UNAVAILABLE', 'Não foi possível conectar à fonte.', 502);
+    throw new ScraperError(
+      'SOURCE_UNAVAILABLE',
+      'Não foi possível conectar à fonte.',
+      502
+    );
   }
 
   if (response.status === 404) {
@@ -97,8 +123,13 @@ export async function searchAnimeFire(
   }
 
   const html = await response.text();
+
   if (!html || html.length < 200) {
-    throw new ScraperError('HTML_STRUCTURE_CHANGED', 'Resposta HTML incompleta recebida da fonte.', 502);
+    throw new ScraperError(
+      'HTML_STRUCTURE_CHANGED',
+      'Resposta HTML incompleta recebida da fonte.',
+      502
+    );
   }
 
   return parseSearchHtml(html, baseUrl);
