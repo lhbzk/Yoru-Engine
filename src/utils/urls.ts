@@ -37,30 +37,47 @@ export function buildSafeSourceUrl(baseUrl: string, path: string): string {
 }
 
 function isValidPublicHostname(host: string): boolean {
+  const hostname = host.toLowerCase().replace(/\.$/, '');
+
   if (
-    !host ||
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.includes(':') ||
-    /^\d{1,3}(\.\d{1,3}){3}$/.test(host)
+    !hostname ||
+    hostname === 'localhost' ||
+    hostname.endsWith('.localhost') ||
+    hostname.endsWith('.local') ||
+    hostname.endsWith('.internal') ||
+    hostname.includes(':') ||
+    /^\d{1,3}(\.\d{1,3}){3}$/.test(hostname)
   ) {
     return false;
   }
 
-  return host.includes('.');
+  if (!hostname.includes('.')) {
+    return false;
+  }
+
+  const labels = hostname.split('.');
+
+  return labels.every(
+    (label) =>
+      label.length > 0 &&
+      label.length <= 63 &&
+      /^[a-z0-9-]+$/i.test(label) &&
+      !label.startsWith('-') &&
+      !label.endsWith('-')
+  );
 }
 
 export function isAllowedStreamUrl(
   candidateUrl: string,
   sourceBaseUrl: string,
-  allowedHosts = ''
+  _allowedHosts = ''
 ): boolean {
   try {
     const url = new URL(candidateUrl);
     const base = new URL(sourceBaseUrl);
 
     if (
+      base.protocol !== 'https:' ||
       url.protocol !== 'https:' ||
       url.username ||
       url.password
@@ -68,33 +85,7 @@ export function isAllowedStreamUrl(
       return false;
     }
 
-    const host = url.hostname.toLowerCase();
-    const baseHost = base.hostname.toLowerCase();
-
-    if (!isValidPublicHostname(host)) {
-      return false;
-    }
-
-    const allowed = [
-      baseHost,
-      ...allowedHosts
-        .split(',')
-        .map((item) => item.trim().toLowerCase())
-        .filter(Boolean)
-    ];
-
-    return allowed.some((allowedHost) => {
-      const normalized = allowedHost.replace(/^\*\./, '');
-
-      if (!isValidPublicHostname(normalized)) {
-        return false;
-      }
-
-      return (
-        host === normalized ||
-        host.endsWith(`.${normalized}`)
-      );
-    });
+    return isValidPublicHostname(url.hostname);
   } catch {
     return false;
   }
