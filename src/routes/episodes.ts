@@ -1,3 +1,4 @@
+
 import { Hono } from 'hono';
 import { Env } from '../types';
 import { idParamSchema, parseOrThrow } from '../utils/validation';
@@ -21,7 +22,7 @@ episodesRoute.get('/:id{.+}', async (c) => {
   }
 
   const bypassCache = c.req.query('refresh') === 'true';
-  const ttl = Number(c.env.CACHE_TTL_EPISODE_DETAIL || 3600);
+  const ttl = Number(c.env.CACHE_TTL_EPISODES || 3600);
 
   const { data, cacheStatus } = await withEdgeCache(
     c.req.url,
