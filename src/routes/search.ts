@@ -31,7 +31,7 @@ searchRoute.get('/', async (c) => {
     c.req.url,
     ttl,
     bypassCache,
-    () => provider.searchAnime(params.q, params.page)
+    () => provider.searchAnime(params.q, params.page ?? 1)
   );
 
   let filtered = rawResults;
