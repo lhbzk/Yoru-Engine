@@ -10,9 +10,7 @@ export class ProviderRegistry {
   constructor(providers: AnimeProvider[]) {
     for (const provider of providers) {
       if (this.providers.has(provider.id)) {
-        throw new Error(
-          `Provedor duplicado: ${provider.id}`
-        );
+        throw new Error(`Provedor duplicado: ${provider.id}`);
       }
 
       this.providers.set(provider.id, provider);
@@ -33,9 +31,12 @@ export class ProviderRegistry {
 }
 
 export function createProviderRegistry(
-  env: Pick<Env, 'SOURCE_BASE_URL'>
+  env: Pick<Env, 'SOURCE_BASE_URL' | 'ALLOWED_STREAM_HOSTS'>
 ): ProviderRegistry {
   return new ProviderRegistry([
-    createAnimeFireProvider(env.SOURCE_BASE_URL)
+    createAnimeFireProvider(
+      env.SOURCE_BASE_URL,
+      env.ALLOWED_STREAM_HOSTS
+    )
   ]);
 }
