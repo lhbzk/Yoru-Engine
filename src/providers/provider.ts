@@ -1,39 +1,33 @@
 
-import type { AnimeProvider } from '../provider';
+import type {
+  SearchResultItem,
+  AnimeDetails,
+  EpisodesListResponse,
+  EpisodeDetailResponse,
+  StreamResponse
+} from '../types';
 
-import { searchAnimeFire } from './search';
-import { fetchAnimeFireDetails } from './anime';
-import {
-  fetchAnimeFireEpisodes,
-  fetchAnimeFireEpisodeDetail
-} from './episodes';
-import { fetchAuthorizedStream } from './stream';
+export interface AnimeProvider {
+  readonly id: string;
 
-export function createAnimeFireProvider(
-  baseUrl: string,
-  allowedHosts = ''
-): AnimeProvider {
-  return {
-    id: 'animefire',
+  searchAnime(
+    query: string,
+    page: number
+  ): Promise<SearchResultItem[]>;
 
-    searchAnime(query, page) {
-      return searchAnimeFire(baseUrl, query, page);
-    },
+  getAnimeDetails(
+    id: string
+  ): Promise<AnimeDetails>;
 
-    getAnimeDetails(id) {
-      return fetchAnimeFireDetails(baseUrl, id);
-    },
+  getEpisodes(
+    id: string
+  ): Promise<EpisodesListResponse>;
 
-    getEpisodes(id) {
-      return fetchAnimeFireEpisodes(baseUrl, id);
-    },
+  getEpisodeDetail(
+    id: string
+  ): Promise<EpisodeDetailResponse>;
 
-    getEpisodeDetail(id) {
-      return fetchAnimeFireEpisodeDetail(baseUrl, id);
-    },
-
-    getStream(episodeId) {
-      return fetchAuthorizedStream(baseUrl, episodeId, allowedHosts);
-    }
-  };
+  getStream(
+    episodeId: string
+  ): Promise<StreamResponse>;
 }
