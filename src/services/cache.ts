@@ -11,7 +11,10 @@ export async function withEdgeCache<T>(
     return { data, cacheStatus: 'BYPASS' };
   }
 
-  const cache = (caches as unknown as { default?: Cache }).default;
+  const cache =
+  typeof caches !== 'undefined'
+    ? (caches as unknown as { default?: Cache }).default
+    : undefined;
   const cacheKey = new Request(requestUrl, { method: 'GET' });
 
   if (cache) {
