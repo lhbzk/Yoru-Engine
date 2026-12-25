@@ -27,8 +27,18 @@ searchRoute.get('/', async (c) => {
   const bypassCache = c.req.query('refresh') === 'true';
   const ttl = Number(c.env.CACHE_TTL_SEARCH || 1800);
 
+  // Os filtros não alteram a resposta original do AnimeFire.
+  // Assim, compartilham o mesmo cache para consulta e página.
+  const cacheUrl = new URL(c.req.url);
+  cacheUrl.search = '';
+  cacheUrl.searchParams.set(
+    'q',
+    params.q.trim().toLocaleLowerCase('pt-BR').replace(/\s+/g, ' ')
+  );
+  cacheUrl.searchParams.set('page', String(params.page ?? 1));
+
   const { data: rawResults, cacheStatus } = await withEdgeCache(
-    c.req.url,
+    cacheUrl.toString(),
     ttl,
     bypassCache,
     () => provider.searchAnime(params.q, params.page ?? 1)
