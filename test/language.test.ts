@@ -1,40 +1,90 @@
+
 import { describe, it, expect } from 'vitest';
-import { parseLanguagesFromText, getLanguagePriority } from '../src/services/language';
+import {
+  parseLanguagesFromText,
+  getLanguagePriority
+} from '../src/services/language';
 
 describe('Identificação de Idiomas', () => {
   it('identifica PT-BR explicitamente', () => {
-    const langs = parseLanguagesFromText('Naruto Shippuden Dublado PT-BR');
-    expect(langs[0]).toEqual({
-      code: 'pt-BR',
-      name: 'Português brasileiro',
-      type: 'audio',
-      verified: true
-    });
-  });
+    const langs = parseLanguagesFromText('Naruto Dublado PT-BR');
 
-  it('não presume PT-BR apenas com a palavra Dublado', () => {
-    const langs = parseLanguagesFromText('Naruto Shippuden Dublado');
-    expect(langs[0].code).toBe('unknown');
+    expect(langs[0].code).toBe('pt-BR');
     expect(langs[0].type).toBe('audio');
-    expect(langs[0].verified).toBe(false);
+    expect(langs[0].verified).toBe(true);
   });
 
-  it('identifica inglês e japonês explicitamente', () => {
-    const enLangs = parseLanguagesFromText('Attack on Titan English Dub');
-    expect(enLangs[0].code).toBe('en');
-    expect(enLangs[0].verified).toBe(true);
+  it('reconhece Dublado como PT-BR somente no AnimeFire', () => {
+    const animeFire = parseLanguagesFromText(
+      'Naruto Dublado',
+      'animefire'
+    );
 
-    const jaLangs = parseLanguagesFromText('Demon Slayer Japonês Legendado PT-BR');
-    expect(jaLangs.some((l) => l.code === 'ja' && l.type === 'audio')).toBe(true);
-    expect(jaLangs.some((l) => l.code === 'pt-BR' && l.type === 'subtitle')).toBe(true);
+    const generic = parseLanguagesFromText('Naruto Dublado');
+
+    expect(animeFire[0].code).toBe('pt-BR');
+    expect(animeFire[0].verified).toBe(true);
+
+    expect(generic[0].code).toBe('unknown');
+    expect(generic[0].verified).toBe(false);
   });
 
-  it('ordena prioridade corretamente para Android TV', () => {
-    const ptBr = parseLanguagesFromText('Áudio Português Brasileiro');
+  it('identifica inglês explicitamente', () => {
+    const langs = parseLanguagesFromText('Attack on Titan English Dub');
+
+    expect(langs[0].code).toBe('en');
+    expect(langs[0].type).toBe('audio');
+    expect(langs[0].verified).toBe(true);
+  });
+
+  it('não presume idioma de legenda apenas por Legendado', () => {
+    const langs = parseLanguagesFromText(
+      'Demon Slayer Japonês Legendado'
+    );
+
+    expect(
+      langs.some(
+        (language) =>
+          language.code === 'unknown' &&
+          language.type === 'subtitle' &&
+          !language.verified
+      )
+    ).toBe(true);
+  });
+
+  it('identifica japonês e legenda PT-BR quando explícitos', () => {
+    const langs = parseLanguagesFromText(
+      'Demon Slayer Japonês Legendado PT-BR'
+    );
+
+    expect(
+      langs.some(
+        (language) =>
+          language.code === 'ja' &&
+          language.type === 'audio' &&
+          language.verified
+      )
+    ).toBe(true);
+
+    expect(
+      langs.some(
+        (language) =>
+          language.code === 'pt-BR' &&
+          language.type === 'subtitle' &&
+          language.verified
+      )
+    ).toBe(true);
+  });
+
+  it('ordena idiomas corretamente para Android TV', () => {
+    const ptBr = parseLanguagesFromText('Português Brasileiro');
     const en = parseLanguagesFromText('English');
+    const ja = parseLanguagesFromText('Japanese');
     const unknown = parseLanguagesFromText('Dublado');
 
-    expect(getLanguagePriority(ptBr)).toBeLessThan(getLanguagePriority(en));
-    expect(getLanguagePriority(en)).toBeLessThan(getLanguagePriority(unknown));
+    expect(getLanguagePriority(ptBr)).toBe(1);
+    expect(getLanguagePriority(en)).toBe(3);
+    expect(getLanguagePriority(ja)).toBe(4);
+    expect(getLanguagePriority(unknown)).toBe(5);
   });
 });
