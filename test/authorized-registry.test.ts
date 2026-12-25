@@ -1,3 +1,4 @@
+
 import { describe, it, expect } from 'vitest';
 
 import {
@@ -68,7 +69,7 @@ describe('AuthorizedProviderRegistry', () => {
         provider,
         provider
       ]);
-    }).toThrow('Provedor duplicado: teste');
+    }).toThrow('ID de provedor inválido ou duplicado: teste');
   });
 
   it('retorna os metadados dos provedores ativos', () => {
